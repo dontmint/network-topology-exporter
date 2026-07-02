@@ -1,0 +1,30 @@
+[Unit]
+Description=Network Topology Exporter (Beyla flows + inventory -> topology metrics)
+Documentation=https://github.com/dontmint/network-topology-exporter
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Unprivileged: it only makes read-only HTTP queries to VM and serves /metrics.
+DynamicUser=yes
+EnvironmentFile=/etc/network-topology-exporter/config.env
+ExecStart=/usr/local/bin/network-topology-exporter
+Restart=on-failure
+RestartSec=5
+
+# Hardening.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+
+[Install]
+WantedBy=multi-user.target
