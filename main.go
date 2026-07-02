@@ -123,7 +123,7 @@ type builder struct {
 
 func (b *builder) build(ctx context.Context) (*prometheus.Registry, error) {
 	flowExpr := fmt.Sprintf(
-		"sum by (src_address,dst_address,transport,direction)(rate(beyla_network_flow_bytes_total[%s]))",
+		"sum by (src_address,dst_address,dst_port,transport,direction)(rate(beyla_network_flow_bytes_total[%s]))",
 		b.cfg.lookback,
 	)
 	flowSamples, err := b.query(ctx, flowExpr)
@@ -143,6 +143,7 @@ func (b *builder) build(ctx context.Context) (*prometheus.Registry, error) {
 		flows = append(flows, FlowEdge{
 			SrcAddr:   s.metric["src_address"],
 			DstAddr:   s.metric["dst_address"],
+			DstPort:   s.metric["dst_port"],
 			Transport: s.metric["transport"],
 			Direction: s.metric["direction"],
 			Bps:       s.value,
@@ -172,14 +173,14 @@ func (b *builder) build(ctx context.Context) (*prometheus.Registry, error) {
 	edgeGauge := prometheus.NewGaugeVec(prometheus.GaugeOpts{
 		Name: "network_topology_edge_bytes_per_second",
 		Help: "Graph edge throughput (bytes/sec) between two endpoints, natural orientation, direction preserved as a label.",
-	}, []string{"source", "target", "source_namespace", "target_namespace", "transport", "direction"})
+	}, []string{"source", "target", "source_namespace", "target_namespace", "dst_port", "transport", "direction"})
 	reg.MustRegister(nodeGauge, edgeGauge)
 
 	for _, n := range nodes {
 		nodeGauge.WithLabelValues(n.ID, n.Label, n.Namespace, n.Group, n.Env).Set(1)
 	}
 	for _, e := range edges {
-		edgeGauge.WithLabelValues(e.Source, e.Target, e.SourceNamespace, e.TargetNamespace, e.Transport, e.Direction).Set(e.Bps)
+		edgeGauge.WithLabelValues(e.Source, e.Target, e.SourceNamespace, e.TargetNamespace, e.DstPort, e.Transport, e.Direction).Set(e.Bps)
 	}
 
 	log.Printf("refresh ok: %d nodes, %d edges (from %d flow series, %d inventory rows)",

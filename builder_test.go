@@ -23,8 +23,8 @@ func TestBuilder_BuildFromMockVM(t *testing.T) {
 		switch {
 		case strings.HasPrefix(q, "sum by"):
 			_, _ = w.Write([]byte(`{"status":"success","data":{"resultType":"vector","result":[
-				{"metric":{"src_address":"10.0.0.1","dst_address":"10.0.0.2","transport":"tcp","direction":"request"},"value":[1,"1000"]},
-				{"metric":{"src_address":"10.0.0.2","dst_address":"8.8.8.8","transport":"udp","direction":"response"},"value":[1,"500"]}
+				{"metric":{"src_address":"10.0.0.1","dst_address":"10.0.0.2","dst_port":"443","transport":"tcp","direction":"request"},"value":[1,"1000"]},
+				{"metric":{"src_address":"10.0.0.2","dst_address":"8.8.8.8","dst_port":"53","transport":"udp","direction":"response"},"value":[1,"500"]}
 			]}}`))
 		case strings.HasPrefix(q, "inventory_ip_info"):
 			_, _ = w.Write([]byte(`{"status":"success","data":{"resultType":"vector","result":[
@@ -49,8 +49,8 @@ func TestBuilder_BuildFromMockVM(t *testing.T) {
 	got := renderRegistry(t, reg)
 
 	wantEdges := []string{
-		`network_topology_edge_bytes_per_second{direction="request",source="a.node.example.com",source_namespace="grp1",target="b.node.example.com",target_namespace="grp1",transport="tcp"} = 1000`,
-		`network_topology_edge_bytes_per_second{direction="response",source="b.node.example.com",source_namespace="grp1",target="8.8.8.8",target_namespace="external",transport="udp"} = 500`,
+		`network_topology_edge_bytes_per_second{direction="request",dst_port="443",source="a.node.example.com",source_namespace="grp1",target="b.node.example.com",target_namespace="grp1",transport="tcp"} = 1000`,
+		`network_topology_edge_bytes_per_second{direction="response",dst_port="53",source="b.node.example.com",source_namespace="grp1",target="8.8.8.8",target_namespace="external",transport="udp"} = 500`,
 	}
 	wantNodes := []string{
 		`network_topology_node{env="",group="",namespace="external",node="8.8.8.8",node_label="8.8.8.8"} = 1`,

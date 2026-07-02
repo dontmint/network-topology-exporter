@@ -35,7 +35,7 @@ network_topology_node{node="<id>", node_label="<short>", namespace="<group|exter
 Edge (gauge, bytes/sec, natural orientation, `direction` preserved):
 
 ```
-network_topology_edge_bytes_per_second{source="<id>", target="<id>", source_namespace="...", target_namespace="...", transport="tcp|udp|...", direction="request|response|unknown"} <bps>
+network_topology_edge_bytes_per_second{source="<id>", target="<id>", source_namespace="...", target_namespace="...", dst_port="<port>", transport="tcp|udp|...", direction="request|response|unknown"} <bps>
 ```
 
 - `<id>` = resolved hostname if the IP is in inventory, else the raw IP.
@@ -53,8 +53,8 @@ network_topology_edge_bytes_per_second{source="<id>", target="<id>", source_name
 
 Every `NTE_REFRESH_INTERVAL` the service runs two instant queries against the metrics backend:
 
-1. `sum by (src_address,dst_address,transport,direction)(rate(beyla_network_flow_bytes_total[<lookback>]))`
-   — the `sum by` drops the observer `instance`, deduping multiple observers of one flow.
+1. `sum by (src_address,dst_address,dst_port,transport,direction)(rate(beyla_network_flow_bytes_total[<lookback>]))`
+   — the `sum by` drops the observer `instance` and sums ephemeral `src_port` values, deduping multiple observers of one flow per destination port.
 2. `<inventory_metric>{job="<inventory-job>"}` — the IP→hostname/group/env lookup table.
 
 `BuildTopology` (pure, unit-tested) enriches endpoints and emits the node + edge series.

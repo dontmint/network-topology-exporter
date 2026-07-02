@@ -11,8 +11,8 @@ func TestBuildTopology_ABBC(t *testing.T) {
 		"10.0.0.3": {Hostname: "c.node.example.com", Group: "grp2", Env: "prod"},
 	}
 	flows := []FlowEdge{
-		{SrcAddr: "10.0.0.1", DstAddr: "10.0.0.2", Transport: "tcp", Direction: "request", Bps: 100},
-		{SrcAddr: "10.0.0.2", DstAddr: "10.0.0.3", Transport: "tcp", Direction: "request", Bps: 200},
+		{SrcAddr: "10.0.0.1", DstAddr: "10.0.0.2", DstPort: "443", Transport: "tcp", Direction: "request", Bps: 100},
+		{SrcAddr: "10.0.0.2", DstAddr: "10.0.0.3", DstPort: "443", Transport: "tcp", Direction: "request", Bps: 200},
 	}
 
 	nodes, edges := BuildTopology(flows, inv)
@@ -47,8 +47,8 @@ func TestBuildTopology_CollapseSameEndpoints(t *testing.T) {
 		"10.0.0.2": {Hostname: "b.node.example.com", Group: "grp1", Env: "prod"},
 	}
 	flows := []FlowEdge{
-		{SrcAddr: "10.0.0.1", DstAddr: "10.0.0.2", Transport: "tcp", Direction: "request", Bps: 100},
-		{SrcAddr: "10.0.0.1", DstAddr: "10.0.0.2", Transport: "tcp", Direction: "request", Bps: 50},
+		{SrcAddr: "10.0.0.1", DstAddr: "10.0.0.2", DstPort: "443", Transport: "tcp", Direction: "request", Bps: 100},
+		{SrcAddr: "10.0.0.1", DstAddr: "10.0.0.2", DstPort: "443", Transport: "tcp", Direction: "request", Bps: 50},
 	}
 	nodes, edges := BuildTopology(flows, inv)
 	if len(nodes) != 2 {
@@ -69,7 +69,7 @@ func TestBuildTopology_ExternalFallback(t *testing.T) {
 		"10.0.0.1": {Hostname: "a.node.example.com", Group: "grp1", Env: "prod"},
 	}
 	flows := []FlowEdge{
-		{SrcAddr: "10.0.0.1", DstAddr: "8.8.8.8", Transport: "udp", Direction: "response", Bps: 42},
+		{SrcAddr: "10.0.0.1", DstAddr: "8.8.8.8", DstPort: "53", Transport: "udp", Direction: "response", Bps: 42},
 	}
 	nodes, edges := BuildTopology(flows, inv)
 	if len(edges) != 1 {
@@ -82,6 +82,9 @@ func TestBuildTopology_ExternalFallback(t *testing.T) {
 	if e.Direction != "response" {
 		t.Fatalf("direction must be preserved (no reversal in metric), got %q", e.Direction)
 	}
+	if e.DstPort != "53" {
+		t.Fatalf("dst_port must be preserved, got %q", e.DstPort)
+	}
 	var ext Node
 	for _, n := range nodes {
 		if n.ID == "8.8.8.8" {
@@ -90,6 +93,21 @@ func TestBuildTopology_ExternalFallback(t *testing.T) {
 	}
 	if ext.Label != "8.8.8.8" || ext.Namespace != "external" || ext.Group != "" {
 		t.Fatalf("external node mismatch: %+v", ext)
+	}
+}
+
+func TestBuildTopology_DifferentDstPorts(t *testing.T) {
+	inv := map[string]InvEntry{
+		"10.0.0.1": {Hostname: "a.node.example.com", Group: "grp1", Env: "prod"},
+		"10.0.0.2": {Hostname: "b.node.example.com", Group: "grp1", Env: "prod"},
+	}
+	flows := []FlowEdge{
+		{SrcAddr: "10.0.0.1", DstAddr: "10.0.0.2", DstPort: "443", Transport: "tcp", Direction: "request", Bps: 100},
+		{SrcAddr: "10.0.0.1", DstAddr: "10.0.0.2", DstPort: "80", Transport: "tcp", Direction: "request", Bps: 200},
+	}
+	_, edges := BuildTopology(flows, inv)
+	if len(edges) != 2 {
+		t.Fatalf("expected 2 edges for different dst_port, got %d: %+v", len(edges), edges)
 	}
 }
 

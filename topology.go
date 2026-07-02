@@ -8,13 +8,15 @@ import (
 
 // FlowEdge is one deduped host-pair flow as returned by VictoriaMetrics for
 //
-//	sum by (src_name,dst_name,src_address,dst_address,transport,direction)(rate(beyla_network_flow_bytes_total[<lookback>]))
+//	sum by (src_address,dst_address,dst_port,transport,direction)(rate(beyla_network_flow_bytes_total[<lookback>]))
 //
 // The observer `instance` label is intentionally dropped by the `sum by (...)`,
-// so multiple Beyla observers that saw the same flow collapse to one edge.
+// and ephemeral src_port values are summed away, so multiple Beyla observers
+// that saw the same flow collapse to one edge per destination port.
 type FlowEdge struct {
 	SrcAddr   string
 	DstAddr   string
+	DstPort   string
 	Transport string
 	Direction string
 	Bps       float64
@@ -45,6 +47,7 @@ type Edge struct {
 	Target          string
 	SourceNamespace string
 	TargetNamespace string
+	DstPort         string
 	Transport       string
 	Direction       string
 	Bps             float64
@@ -80,7 +83,7 @@ func shortLabel(id string) string {
 
 // edgeKey groups parallel edges the same way edge_id does downstream.
 type edgeKey struct {
-	source, target, transport, direction string
+	source, target, dstPort, transport, direction string
 }
 
 // BuildTopology is the pure enrichment transform: it turns deduped flow edges
@@ -110,7 +113,7 @@ func BuildTopology(flows []FlowEdge, inv map[string]InvEntry) ([]Node, []Edge) {
 		addNode(srcID, srcNS, srcGroup, srcEnv)
 		addNode(dstID, dstNS, dstGroup, dstEnv)
 
-		k := edgeKey{srcID, dstID, f.Transport, f.Direction}
+		k := edgeKey{srcID, dstID, f.DstPort, f.Transport, f.Direction}
 		if e, ok := edges[k]; ok {
 			// Distinct src_name/dst_name that resolve to the same node id collapse; sum them.
 			e.Bps += f.Bps
@@ -121,6 +124,7 @@ func BuildTopology(flows []FlowEdge, inv map[string]InvEntry) ([]Node, []Edge) {
 			Target:          dstID,
 			SourceNamespace: srcNS,
 			TargetNamespace: dstNS,
+			DstPort:         f.DstPort,
 			Transport:       f.Transport,
 			Direction:       f.Direction,
 			Bps:             f.Bps,
@@ -143,6 +147,9 @@ func BuildTopology(flows []FlowEdge, inv map[string]InvEntry) ([]Node, []Edge) {
 		}
 		if edgeList[i].Target != edgeList[j].Target {
 			return edgeList[i].Target < edgeList[j].Target
+		}
+		if edgeList[i].DstPort != edgeList[j].DstPort {
+			return edgeList[i].DstPort < edgeList[j].DstPort
 		}
 		if edgeList[i].Transport != edgeList[j].Transport {
 			return edgeList[i].Transport < edgeList[j].Transport
